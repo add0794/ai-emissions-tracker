@@ -1,0 +1,21 @@
+.DS_Store
+.env
+*.pem
+*.crx
+*.key
+node_modules/
+CHANGELOG.md
+# Client data never goes in git: every spreadsheet is ignored, except the demo files the tests use
+*.csv
+*.xlsx
+!test/samples/*.csv
+!test/samples/*.xlsx
+
+# Client files saved from the app hold client data
+*.ai-emissions.json
+
+# Local preview server: kept on this computer only
+scripts/
+
+# Decision notes: kept on this computer only
+DECISIONS.md

@@ -1,0 +1,3 @@
+Timestamp,ModelId,InputTokenCount,OutputTokenCount
+2026-01-01T00:00:00Z,anthropic.claude-sonnet-5-5,41000000,2300000
+2026-12-31T00:00:00Z,amazon.titan-embed-text-v2,11800000,0

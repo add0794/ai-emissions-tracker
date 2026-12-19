@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Emissions Tracker</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div class="top"><h1>AI Emissions Tracker <small id="version"></small></h1>
+    <div class="newclient"><div class="btns"><button id="savefile" class="secondary">Save client file</button><button id="openbtn" class="secondary">Open client file</button><input type="file" id="openfile" accept=".json,application/json" hidden><button id="clear" class="secondary">Start a new client</button></div><span id="kept" class="muted small" role="status"></span></div></div>
+  <p class="lede">Type in each AI tool's spend and any token figures, or import files. Everything is calculated in this browser; nothing is uploaded.</p>
+</header>
+<main>
+  <section class="controls">
+    <label>Company <input type="text" id="company" placeholder="Client name"></label>
+    <label>Reporting period <input type="date" id="start" aria-label="Reporting period start"> to <input type="date" id="end" aria-label="Reporting period end"></label>
+  </section>
+  <div id="totalbar" role="status" hidden></div>
+  <section class="inputs">
+    <form id="add" class="addtool" autocomplete="off">
+      <h2>Add a tool</h2>
+      <label>Tool <input id="m-name" list="tools" required placeholder="Start typing, e.g. Claude Team"></label>
+      <div class="spendrow"><label>Spend (USD) <input id="m-spend" type="number" min="0" step="any" placeholder="e.g. 10800"></label>
+        <label>&nbsp;<select id="m-per"><option value="period">for the whole period</option><option value="month">per month</option></select></label></div>
+      <fieldset><legend>Tokens, if the provider shows them</legend>
+        <p class="hint">Units AI providers count text in. Input = what you send, output = what the AI writes. Often on the provider's usage page.</p>
+        <label>Total <input id="m-total" class="count" inputmode="numeric" placeholder="e.g. 229,000,000"></label>
+        <span class="muted small">or</span>
+        <label>Input <input id="m-input" class="count" inputmode="numeric" placeholder="e.g. 150,000,000"></label>
+        <label>Output <input id="m-output" class="count" inputmode="numeric" placeholder="e.g. 79,000,000"></label>
+      </fieldset>
+      <label>Where the numbers came from <input id="m-source" placeholder="e.g. Usage chart, read by eye"></label>
+      <button type="submit" id="m-submit">Add tool</button> <span id="m-added" class="small" role="status"></span> <button type="button" id="m-cancel" class="link" hidden>Cancel editing</button>
+      <datalist id="tools"></datalist>
+    </form>
+    <div class="files">
+      <h2>Or import files</h2>
+      <button type="button" id="pickbtn" class="secondary">Add files</button><input type="file" id="pick" accept=".csv,.xlsx,text/csv" multiple hidden>
+      <div id="filelist"></div>
+      <div id="drop" class="drop">Drop CSV or Excel files here: billing or usage exports, or the fill-in template.</div>
+      <p class="small"><a href="#" id="template">Download the fill-in template</a> <span id="template-note" class="muted">for clients to prepare their numbers.</span></p>
+    </div>
+  </section>
+  <div id="out"></div>
+</main>
+<script type="module" src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,3 @@
+usage_date_utc,api_key,model,usage_input_tokens_no_cache,usage_input_tokens_cache_read,usage_input_tokens_cache_write_5m,usage_output_tokens
+2026-01-01,design-brief-drafts,claude-sonnet-5-5,14000000,22000000,3100000,3600000
+2026-12-31,support-triage,claude-haiku-5-5,5200000,3800000,0,610000

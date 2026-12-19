@@ -1,0 +1,3 @@
+date,project,model,input_tokens,input_cached_tokens,output_tokens
+2026-01-01,proposal-writer,gpt-4.1,82000000,21000000,4900000
+2026-12-31,image-captions,gpt-4.1,3100000,700000,520000

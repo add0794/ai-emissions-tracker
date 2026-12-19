@@ -1,0 +1,5 @@
+usage_date_utc,product,model,usage_input_tokens_no_cache,usage_input_tokens_cache_read,usage_input_tokens_cache_write_5m,usage_output_tokens
+2026-09-03,Chat,claude-sonnet,12000000,150000000,0,2100000
+2026-12-31,Chat,claude-sonnet,12000000,150000000,0,2100000
+2026-09-03,Claude Code,claude-opus,90000000,2400000000,0,9800000
+2026-12-31,Claude Code,claude-opus,90000000,2400000000,0,9800000
