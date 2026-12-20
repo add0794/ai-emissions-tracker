@@ -4,7 +4,7 @@ Estimates a company's greenhouse gas emissions from the AI tools it uses, follow
 
 **Who it's for:** clients of a sustainability consultant, usually with the consultant's help.
 
-**How to open it:** https://add0794.github.io/ai-emissions-tracker/ (nothing to install).
+**How to open it:** run it locally (see **For developers**, below). It isn't published as a website.
 
 **How to use it:**
 1. Enter the company and the reporting period.
@@ -20,7 +20,7 @@ The running total shows near the top as you type.
 **Privacy:** all calculation happens in your browser. Nothing is uploaded to a server. Client files (`*.ai-emissions.json`) and client spreadsheets are kept out of git.
 
 ## For developers
-- `index.html` (top level): forwards the web link to `app/`.
+- `index.html` (top level): forwards to `app/` (used only if the app is published as a website).
 - `app/`: what runs in the browser. `factors.js` holds the emission factors, `calc.js` the calculation, `importer.js` reads entries and files, `library.js` lists known tools (with default regions where the vendor publishes them), `report.js` drafts the report and methodology, `storage.js` keeps work in the browser and in client files, `export.js` and `xlsx.js` write the data download and the fill-in template.
 - `test/`: unit tests. Run them with `npm test` (needs Node 18 or later; nothing to install).
 - To try the app locally: `npm start` (uses `scripts/serve.py`, which is kept on this computer only and not in git), open http://localhost:8123/app/, and drag in the demo files from `test/samples/` (Harbor & Pine Studio, a made-up company: set the period to Jan 1 to Dec 31 2026 to get 3.03 tCO2e).
