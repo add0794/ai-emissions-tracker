@@ -17,7 +17,7 @@ The running total shows near the top as you type.
 
 **Saving work:** entries are kept in this browser on this computer, so a refresh loses nothing. **Save client file** saves a client's work as a file you can keep, back up and reopen later with **Open client file**. **Start a new client** clears the screen; on a shared computer, use it when you finish.
 
-**Privacy:** all calculation happens in your browser. Nothing is uploaded to a server. Client files (`*.ai-emissions.json`) and client spreadsheets are kept out of git.
+**Privacy:** all calculation happens in your browser. Nothing is uploaded to a server: entries and imported files stay on the computer they were entered on, and never reach whoever shared the page or the person who published it. The only way someone else gets the data is if it's sent to them: the file itself, a client file, or by entering it on their computer. The site host can see that the page was opened, not what was typed or imported. Client files (`*.ai-emissions.json`) and client spreadsheets are kept out of git.
 
 ## For developers
 - `index.html` (top level): forwards to `app/` (used only if the app is published as a website).

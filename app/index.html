@@ -10,7 +10,7 @@
 <header>
   <div class="top"><h1>AI Emissions Tracker <small id="version"></small></h1>
     <div class="newclient"><div class="btns"><button id="savefile" class="secondary">Save client file</button><button id="openbtn" class="secondary">Open client file</button><input type="file" id="openfile" accept=".json,application/json" hidden><button id="clear" class="secondary">Start a new client</button></div><span id="kept" class="muted small" role="status"></span></div></div>
-  <p class="lede">Type in each AI tool's spend and any token figures, or import files. Everything is calculated in this browser; nothing is uploaded.</p>
+  <p class="lede">Type in each AI tool's spend and any token figures, or import files. Your data stays on this computer: entries and files are read in this browser and never sent anywhere, including to whoever shared this page with you.</p>
 </header>
 <main>
   <section class="controls">
@@ -39,7 +39,7 @@
       <h2>Or import files</h2>
       <button type="button" id="pickbtn" class="secondary">Add files</button><input type="file" id="pick" accept=".csv,.xlsx,text/csv" multiple hidden>
       <div id="filelist"></div>
-      <div id="drop" class="drop">Drop CSV or Excel files here: billing or usage exports, or the fill-in template.</div>
+      <div id="drop" class="drop">Drop CSV or Excel files here: billing or usage exports, or the fill-in template. Files stay on this computer.</div>
       <p class="small"><a href="#" id="template">Download the fill-in template</a> <span id="template-note" class="muted">for clients to prepare their numbers.</span></p>
     </div>
   </section>
