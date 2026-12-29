@@ -10,7 +10,8 @@ import { draftReport, reportText } from './report.js';
 const $ = id => document.getElementById(id);
 // Not saved: the row waiting for an AI share, and the last decision (for Undo).
 let partly = null, undo = null;
-const state = { view: 'results', company: '', period: { start: '', end: '' }, files: [], manual: [], overrides: {} };
+const BLANK = () => ({ view: 'results', company: '', period: { start: '', end: '' }, files: [], manual: [], overrides: {}, demo: false });
+const state = BLANK();
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const fmt = (n, d = 0) => (n == null ? '–' : n.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d }));
@@ -69,6 +70,7 @@ function draw() {
   const kept = saved.save(state);
   $('kept').textContent = kept === 'all' ? 'Work is saved in this browser only.' : kept === 'no-files' ? 'Saved in this browser, except files (too large).' : 'Could not save in this browser.';
   $('company').value = state.company;
+  $('demolabel').hidden = !state.demo;
   $('start').value = state.period.start; $('end').value = state.period.end;
   const { start, end } = state.period;
   const any = state.files.length || state.manual.length, dated = start && end && end >= start;
@@ -105,7 +107,7 @@ function draw() {
     ${['results', 'report'].map(v => `<button class="tab ${state.view === v ? 'on' : ''}" role="tab" aria-selected="${state.view === v}" aria-controls="p-${v}" data-view="${v}">${v === 'results' ? 'Results' : 'Report'}</button>`).join('')}
     <span class="spacer"></span><button id="pdf">Download PDF</button></nav>
   <p id="saved" class="muted small right">Downloads one PDF with the results, report and methodology.</p>
-  <div class="printhead"><h1>${state.company ? `${esc(state.company)}: ` : ''}AI emissions report</h1><p>${longDate(start)} to ${longDate(end)} · Prepared on ${new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}</p></div>
+  <div class="printhead"><h1>${state.company ? `${esc(state.company)}: ` : ''}AI emissions report${state.demo ? ' (demo data)' : ''}</h1><p>${longDate(start)} to ${longDate(end)} · Prepared on ${new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}</p></div>
   ${panel('results', `<div class="cards">
     <div class="card"><span>Total emissions</span><b>${t(r.totals.kg)} tCO2e</b><span>Range ${t(r.totals.low)} to ${t(r.totals.high)} tCO2e</span><button class="link note" data-method="1">Low: big-cloud data centres. High: unknown data centres and spend uncertainty.</button></div>
     <div class="card"><span>Based on token data</span><b>${fmt(r.totals.kg ? (100 * activityKg) / r.totals.kg : 0)}%</b><span>The rest is estimated from spend</span></div>
@@ -277,10 +279,20 @@ $('company').addEventListener('input', e => { state.company = e.target.value; re
 for (const k of ['start', 'end']) $(k).addEventListener('change', e => { state.period[k] = e.target.value; render(); });
 // Copy the list first: Safari empties it when the input is cleared.
 $('pick').addEventListener('change', e => { addFiles([...e.target.files]); e.target.value = ''; });
+// Demo: a made-up company, loaded from the same sample files the tests check (3.03 tCO2e).
+const DEMO = ['example-spend.csv', 'claude-team-usage.csv', 'anthropic-api-usage.csv', 'openai-usage.csv', 'bedrock-cloudwatch.csv'];
+$('demo').addEventListener('click', async () => {
+  if ((state.manual.length || state.files.length) && !confirm('Load the demo? It replaces what is on screen now. Save a client file first if you need it.')) return;
+  try {
+    const files = await Promise.all(DEMO.map(async name => ({ name, text: await (await fetch(`../test/samples/${name}`)).text() })));
+    Object.assign(state, BLANK(), { company: 'Harbor & Pine Studio', period: { start: '2026-01-01', end: '2026-12-31' }, files, demo: true });
+    render();
+  } catch { flash($('kept'), '<span class="flag">The demo could not be loaded.</span>'); }
+});
 $('pickbtn').addEventListener('click', () => $('pick').click());
 $('clear').addEventListener('click', () => {
   if (!confirm('Start a new client? This clears everything entered so far and cannot be undone.')) return;
-  saved.clear(); Object.assign(state, { company: '', period: { start: '', end: '' }, files: [], manual: [], overrides: {}, view: 'results' }); render();
+  saved.clear(); Object.assign(state, BLANK()); render();
 });
 $('tools').innerHTML = LIBRARY.filter(l => l.kind === 'ai' || l.kind === 'feat').map(l => `<option value="${esc(l.name)}">`).join('');
 const FIELDS = ['name', 'spend', 'per', 'total', 'input', 'output', 'source'];
@@ -329,7 +341,7 @@ $('openfile').addEventListener('change', async e => {
   try {
     const data = saved.fromFile(await f.text());
     if ((state.manual.length || state.files.length) && !confirm('Open this client file? It replaces what is on screen now. Save a client file first if you need it.')) return;
-    Object.assign(state, { company: '', period: { start: '', end: '' }, files: [], manual: [], overrides: {}, view: 'results' }, data);
+    Object.assign(state, BLANK(), data);
     render();
     flash($('kept'), `<b class="ok">✓ Opened ${esc(f.name)}</b>`);
   } catch (err) { flash($('kept'), `<span class="flag">${esc(err instanceof SyntaxError ? 'That file could not be read.' : err.message)}</span>`); }

@@ -10,7 +10,9 @@
 <header>
   <div class="top"><h1>AI Emissions Tracker <small id="version"></small></h1>
     <div class="newclient"><div class="btns"><button id="savefile" class="secondary">Save client file</button><button id="openbtn" class="secondary">Open client file</button><input type="file" id="openfile" accept=".json,application/json" hidden></div><button id="clear" class="link danger">Start a new client</button><span id="kept" class="muted small" role="status"></span></div></div>
-  <p class="lede">Type in each AI tool's spend and any token figures, or import files. Everything you enter stays in this browser. Nothing is uploaded, not even to the person who sent you this link.</p>
+  <p class="lede">Estimates a company's greenhouse gas emissions from its AI tools, from what it spends on them or the tokens it uses, following the Watershed (2026) method, with a low–high range on every result. Built for sustainability consultants working with clients.</p>
+  <p class="lede">Everything you enter stays in this browser. Nothing is uploaded, not even to the person who sent you this link. <button id="demo" class="secondary">Try the demo</button></p>
+  <p id="demolabel" class="draft" hidden>Demo data: Harbor &amp; Pine Studio is a made-up company. Click "Start a new client" to clear it.</p>
 </header>
 <main>
   <section class="controls">
@@ -46,6 +48,7 @@
   </section>
   <div id="out"></div>
 </main>
+<footer class="muted small">Made by <a href="https://add0794.github.io/">add0794</a> · <a href="https://github.com/add0794/ai-emissions-tracker">Code on GitHub</a> (Apache License 2.0)</footer>
 <script type="module" src="app.js"></script>
 </body>
 </html>

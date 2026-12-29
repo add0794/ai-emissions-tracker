@@ -92,6 +92,9 @@ table.tools td:nth-child(2) { width: 100%; } table.tools td.n { white-space: now
 ::placeholder { color: #6b7570; opacity: 1; }
 #review { scroll-margin-top: 70px; }
 .draft { background: #f6eee0; color: var(--warn); border-radius: 8px; padding: 8px 12px; margin: 14px 0 0; font-weight: 600; }
+footer { margin: 40px 0 8px; padding-top: 12px; border-top: 1px solid var(--line); }
+.lede #demo { margin-left: 6px; padding: 4px 12px; }
+#demolabel { margin: 4px 0 0; }
 .undo { background: #e8f1ec; border-radius: 8px; padding: 8px 12px; margin: 16px 0 0; }
 .decide label input { width: 4em; } .decide:has(input) { white-space: normal; }
 button.danger { color: #a03a1c; font-size: 14px; }
@@ -109,7 +112,7 @@ button.danger { color: #a03a1c; font-size: 14px; }
 }
 @media print {
   body { background: #fff; padding: 0; font-size: 12px; }
-  .newclient, .lede, .controls, .inputs, .nopdf, #totalbar, header h1, .noprint, .tabs, #saved, #copy, .report > .muted.small { display: none !important; }
+  .newclient, .lede, #demolabel, footer, .controls, .inputs, .nopdf, #totalbar, header h1, .noprint, .tabs, #saved, #copy, .report > .muted.small { display: none !important; }
   .panel.off { display: block !important; }
   #p-results .method { display: none; }
   .printhead { display: block; margin: 0 0 12px; }

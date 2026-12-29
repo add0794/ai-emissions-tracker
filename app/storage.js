@@ -1,7 +1,7 @@
 // Keeps the user's work in this browser (localStorage) so a refresh or closed tab loses nothing.
 // Nothing is sent anywhere. If files are too big to keep, typed-in tools and decisions are still saved.
 const KEY = 'ai-emissions-tracker:v1';
-const KEEP = ['company', 'period', 'manual', 'files', 'overrides', 'view'];
+const KEEP = ['company', 'period', 'manual', 'files', 'overrides', 'view', 'demo'];
 
 export function save(state, store = globalThis.localStorage) {
   const data = Object.fromEntries(KEEP.map(k => [k, state[k]]));
@@ -21,6 +21,7 @@ const OK = {
   files: v => Array.isArray(v) && v.every(f => typeof f?.name === 'string' && (typeof f.text === 'string' || Array.isArray(f.rows))),
   overrides: v => v && typeof v === 'object' && !Array.isArray(v),
   view: v => v === 'results' || v === 'report',
+  demo: v => typeof v === 'boolean',
 };
 const clean = d => Object.fromEntries(KEEP.filter(k => d && k in d && OK[k](d[k])).map(k => [k, d[k]]));
 

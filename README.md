@@ -23,7 +23,7 @@ The running total shows near the top as you type.
 - `index.html` (top level): forwards the web link to `app/`.
 - `app/`: what runs in the browser. `factors.js` holds the emission factors, `calc.js` the calculation, `importer.js` reads entries and files, `library.js` lists known tools (with default regions where the vendor publishes them), `report.js` drafts the report and methodology, `storage.js` keeps work in the browser and in client files, `export.js` and `xlsx.js` write the data download and the fill-in template.
 - `test/`: unit tests. Run them with `npm test` (needs Node 18 or later; nothing to install).
-- To try the app locally: `npm start` (uses `scripts/serve.py`, which is kept on this computer only and not in git), open http://localhost:8123/app/, and drag in the demo files from `test/samples/` (Harbor & Pine Studio, a made-up company: set the period to Jan 1 to Dec 31 2026 to get 3.03 tCO2e).
+- To try the app locally: `npm start` (uses `scripts/serve.py`, which is kept on this computer only and not in git), open http://localhost:8123/app/, and click **Try the demo**. It loads Harbor & Pine Studio, a made-up company, from the sample files in `test/samples/` (Jan 1 to Dec 31 2026, 3.03 tCO2e). The button reads those files, so keep their names in step with `DEMO` in `app/app.js`.
 - Scope is in **Brief**, below.
 
 ## Brief
