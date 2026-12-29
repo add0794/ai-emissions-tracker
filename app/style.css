@@ -89,6 +89,9 @@ table.tools td:nth-child(2) { width: 100%; } table.tools td.n { white-space: now
 .entry { padding-top: 6px; border-top: 1px dashed var(--line); margin-top: 6px; }
 .entry-actions { display: flex; gap: 14px; margin-top: 2px; }
 ::placeholder { color: #6b7570; opacity: 1; }
+#review { scroll-margin-top: 70px; }
+.undo { background: #e8f1ec; border-radius: 8px; padding: 8px 12px; margin: 16px 0 0; }
+.decide label input { width: 4em; } .decide:has(input) { white-space: normal; }
 button.danger { color: #a03a1c; font-size: 14px; }
 .controls .hint { margin: 0; }
 @media print {

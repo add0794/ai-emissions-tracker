@@ -97,3 +97,8 @@ test('A damaged client file is refused; damaged saved work is ignored field by f
   const store = { getItem: () => JSON.stringify({ company: 'A', period: 5, manual: 'x' }) };
   assert.deepEqual(load(store), { company: 'A' });
 });
+
+test('Unknown tools are named "Vendor: description"', () => {
+  const r = build({ period, files: [{ name: 's.csv', text: csv([['Date', 'Vendor', 'Description', 'Amount'], ['2026-03-01', 'Acme Insights', 'Analytics seat', '1200']]) }] });
+  assert.equal(r.tools[0].name, 'Acme Insights: Analytics seat');
+});

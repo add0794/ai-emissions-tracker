@@ -192,7 +192,7 @@ export function build({ period, files = [], manual = [], overrides = {} }) {
       const months = yearly ? yearShare(when, p) : 12;
       if (yearly && months === 0) continue;
       const lib = classify(vendor, desc);
-      const t = lib ? tool(lib.id, lib) : tool(`x:${`${vendor} ${desc}`.toLowerCase()}`, { name: desc || vendor, vendor, channel: 'Unknown', kind: 'unknown' });
+      const t = lib ? tool(lib.id, lib) : tool(`x:${`${vendor} ${desc}`.toLowerCase()}`, { name: vendor && desc && vendor !== desc ? `${vendor}: ${desc}` : desc || vendor, vendor, channel: 'Unknown', kind: 'unknown' });
       const amount = amountOf(r, f.c) * months / 12;
       t.spend += amount;
       const cur = CURRENCY.exec(r[f.c.amount]); if (cur) t.currency = cur[0];

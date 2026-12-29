@@ -8,6 +8,8 @@ import { templateXlsx, dataXlsx } from './export.js';
 import { draftReport, reportText } from './report.js';
 
 const $ = id => document.getElementById(id);
+// Not saved: the row waiting for an AI share, and the last decision (for Undo).
+let partly = null, undo = null;
 const state = { view: 'results', company: '', period: { start: '', end: '' }, files: [], manual: [], overrides: {} };
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -75,7 +77,7 @@ function draw() {
   const bar = $('totalbar');
   bar.hidden = !r;
   if (r) {
-    const n = r.tools.filter(x => x.included).length, w = r.tools.filter(x => x.undecided).length;
+    const n = r.tools.filter(x => x.included && x.kg != null).length, w = r.tools.filter(x => x.undecided).length;
     bar.innerHTML = `Total so far: <b>${t(r.totals.kg)} tCO2e</b> <span class="muted">range ${t(r.totals.low)}–${t(r.totals.high)} · ${n} tool${n === 1 ? '' : 's'} counted</span>${w ? ` · <a href="#review">${w} need${w === 1 ? 's' : ''} a decision</a>` : ''}`;
   }
   if (!any) { $('out').innerHTML = ''; return; }
@@ -88,12 +90,15 @@ function draw() {
   const rep = { ...draftReport(r, state.period, state.company), tools: counted.filter(x => x.kg > 0).sort((a, b) => b.kg - a.kg) };
   const panel = (v, html) => `<div class="panel ${state.view === v ? '' : 'off'}" id="p-${v}">${html}</div>`;
   $('out').innerHTML = `<div class="nopdf">
+  ${undo ? `<p class="undo" role="status">${esc(undo.name)} moved to ${undo.to} · <button class="link" data-undo="1">Undo</button></p>` : ''}
   ${review.length ? `<h2 id="review">Needs a decision (${review.length})</h2>
-  <p class="muted">Do staff use generative AI in these tools? <b>All AI</b>: AI is the product. <b>Partly AI</b>: they use its AI features (you'll set the share). <b>No AI</b>: leave it out. Biggest spend first.</p>
-  <div class="scroll"><table><tr><th>Tool</th><th class="n">Spend (USD)</th><th>Decision</th></tr>
-  ${review.map(x => `<tr><td><b>${esc(x.name)}</b>${x.vendor && x.vendor !== x.name ? ` <span class="muted small">${esc(x.vendor)}</span>` : ''}<div class="muted small">${x.kind === 'unknown' ? 'Not in the tool list' : 'Has AI features'}</div>${typedHtml(x)}</td>
-    <td class="n">${fmt(x.spend)}</td>
-    <td class="decide"><button class="secondary" data-decide="all" data-id="${esc(x.id)}">All AI</button><button class="secondary" data-decide="part" data-id="${esc(x.id)}">Partly AI</button><button class="secondary" data-decide="none" data-id="${esc(x.id)}">No AI</button></td></tr>`).join('')}
+  <p class="muted">Does this tool use generative AI? <b>All AI</b>: it is an AI product. <b>Partly AI</b>: staff use its AI features; you'll enter the AI share of the cost. <b>No AI</b>: leave it out.</p>
+  <div class="scroll"><table><tr><th>Tool</th><th class="n">Spend</th><th>Decision</th></tr>
+  ${review.map(x => `<tr><td><b>${esc(x.name)}</b><div class="muted small">${x.kind === 'unknown' ? 'Not in the tool list' : 'Has AI features'}</div>${typedHtml(x)}</td>
+    <td class="n">$${fmt(x.spend)}</td>
+    <td class="decide">${partly === x.id
+      ? `<label class="small">AI share <input type="number" class="share" min="1" max="100" data-partshare="${esc(x.id)}" aria-label="AI share for ${esc(x.name)} (%)">%</label> <button data-partok="${esc(x.id)}">Count it</button> <button class="link" data-partcancel="1">Cancel</button>`
+      : ['all', 'part', 'none'].map(k => { const l = { all: 'All AI', part: 'Partly AI', none: 'No AI' }[k]; return `<button class="secondary" data-decide="${k}" data-id="${esc(x.id)}" aria-label="${l}: ${esc(x.name)}">${l}</button>`; }).join('')}</td></tr>`).join('')}
   </table></div>` : ''}
   <div class="datahead"><h2>Your data</h2><button id="datadl" class="secondary">Download data</button><span id="datasaved" class="muted small"></span></div>
   <h3>Counted (${counted.length})</h3>
@@ -194,6 +199,7 @@ function reportHtml(rep) {
 const ov = id => (state.overrides[id] ??= {});
 $('out').addEventListener('change', e => {
   const d = e.target.dataset;
+  if (d.partshare) return; // read when "Count it" is clicked
   if (d.include) ov(d.include).include = e.target.checked;
   if (d.share) ov(d.share).aiShare = e.target.value === '' ? null : Math.min(100, Math.max(0, +e.target.value)) / 100;
   if (d.region) ov(d.region).region = e.target.value;
@@ -219,9 +225,22 @@ $('out').addEventListener('click', e => {
     document.title = title;
     flash($('saved'), '<b class="ok">In the print window, choose "Save as PDF".</b>');
   }
-  if (decide) {
-    state.overrides[id] = { decided: true, include: decide !== 'none', aiShare: decide === 'all' ? 1 : null };
-    render();
+  const decided = (id, o) => {
+    const name = build(state).tools.find(x => x.id === id)?.name ?? id;
+    undo = { id, name, prev: state.overrides[id], to: o.include ? 'Counted' : 'Left out' };
+    state.overrides[id] = { decided: true, ...o }; partly = null; render();
+  };
+  if (decide === 'part') { partly = id; render(); document.querySelector('#out [data-partshare]')?.focus(); return; }
+  if (decide) decided(id, { include: decide !== 'none', aiShare: decide === 'all' ? 1 : null });
+  if (e.target.dataset.partok) {
+    const v = +document.querySelector('#out [data-partshare]').value;
+    if (!(v > 0 && v <= 100)) { document.querySelector('#out [data-partshare]').focus(); return; }
+    decided(e.target.dataset.partok, { include: true, aiShare: v / 100 });
+  }
+  if (e.target.dataset.partcancel) { partly = null; render(); }
+  if (e.target.dataset.undo) {
+    if (undo.prev) state.overrides[undo.id] = undo.prev; else delete state.overrides[undo.id];
+    undo = null; render();
   }
   if (e.target.id === 'copy') {
     const b = e.target;
@@ -236,6 +255,7 @@ $('out').addEventListener('click', e => {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 });
+$('out').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.dataset.partshare) document.querySelector('#out [data-partok]').click(); });
 $('company').addEventListener('input', e => { state.company = e.target.value; render(); });
 for (const k of ['start', 'end']) $(k).addEventListener('change', e => { state.period[k] = e.target.value; render(); });
 // Copy the list first: Safari empties it when the input is cleared.
