@@ -1,7 +1,7 @@
 import { build } from './importer.js';
 import { LIBRARY, classify } from './library.js';
 import { VERSION } from './version.js';
-import { FACTORS_SOURCE, GRID } from './factors.js';
+import { GRID } from './factors.js';
 import { readXlsx } from './xlsx.js';
 import * as saved from './storage.js';
 import { templateXlsx, dataXlsx } from './export.js';
@@ -88,7 +88,7 @@ function draw() {
   const counted = r.tools.filter(x => x.included), review = r.tools.filter(x => x.undecided), left = r.tools.filter(x => !x.included && !x.undecided);
   const activityKg = counted.filter(x => x.tier === 'Activity').reduce((s, x) => s + x.kg, 0);
   const rep = { ...draftReport(r, state.period, state.company), tools: counted.filter(x => x.kg > 0).sort((a, b) => b.kg - a.kg) };
-  const panel = (v, html) => `<div class="panel ${state.view === v ? '' : 'off'}" id="p-${v}">${html}</div>`;
+  const panel = (v, html) => `<div class="panel ${state.view === v ? '' : 'off'}" id="p-${v}" role="tabpanel">${html}</div>`;
   $('out').innerHTML = `<div class="nopdf">
   ${undo ? `<p class="undo" role="status">${esc(undo.name)} moved to ${undo.to} · <button class="link" data-undo="1">Undo</button></p>` : ''}
   ${review.length ? `<h2 id="review">Needs a decision (${review.length})</h2>
@@ -100,6 +100,22 @@ function draw() {
       ? `<label class="small">AI share <input type="number" class="share" min="1" max="100" data-partshare="${esc(x.id)}" aria-label="AI share for ${esc(x.name)} (%)">%</label> <button data-partok="${esc(x.id)}">Count it</button> <button class="link" data-partcancel="1">Cancel</button>`
       : ['all', 'part', 'none'].map(k => { const l = { all: 'All AI', part: 'Partly AI', none: 'No AI' }[k]; return `<button class="secondary" data-decide="${k}" data-id="${esc(x.id)}" aria-label="${l}: ${esc(x.name)}">${l}</button>`; }).join('')}</td></tr>`).join('')}
   </table></div>` : ''}
+  </div>
+  <nav class="tabs" role="tablist">
+    ${['results', 'report'].map(v => `<button class="tab ${state.view === v ? 'on' : ''}" role="tab" aria-selected="${state.view === v}" aria-controls="p-${v}" data-view="${v}">${v === 'results' ? 'Results' : 'Report'}</button>`).join('')}
+    <span class="spacer"></span><button id="pdf">Download PDF</button></nav>
+  <p id="saved" class="muted small right">Downloads one PDF with the results, report and methodology.</p>
+  <div class="printhead"><h1>${state.company ? `${esc(state.company)}: ` : ''}AI emissions report</h1><p>${longDate(start)} to ${longDate(end)} · Prepared on ${new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}</p></div>
+  ${panel('results', `<div class="cards">
+    <div class="card"><span>Total emissions</span><b>${t(r.totals.kg)} tCO2e</b><span>Range ${t(r.totals.low)} to ${t(r.totals.high)} tCO2e</span><button class="link note" data-method="1">Low: big-cloud data centres. High: unknown data centres and spend uncertainty.</button></div>
+    <div class="card"><span>Based on token data</span><b>${fmt(r.totals.kg ? (100 * activityKg) / r.totals.kg : 0)}%</b><span>The rest is estimated from spend</span></div>
+    <div class="card"><span>Electricity</span><b>${fmt(r.totals.kWh)} kWh</b><span>Tools with token data only</span></div>
+  </div>
+  <p class="muted small">Model training (not in the total): ${t(r.totals.trainingKg)} tCO2e</p>
+  <div class="noprint">${toolsTable(rep.tools)}</div>
+  <div class="method">${methodHtml(rep.methodology)}</div>`)}
+  ${panel('report', reportHtml(rep))}
+  <div class="nopdf">
   <div class="datahead"><h2>Your data</h2><button id="datadl" class="secondary">Download data</button><span id="datasaved" class="muted small"></span></div>
   <h3>Counted (${counted.length})</h3>
   ${counted.length ? '<p class="muted">Untick a tool to leave it out.</p>' : ''}
@@ -107,21 +123,7 @@ function draw() {
   <h3>Left out (${left.length})</h3>
   ${left.length ? '<p class="muted">Tick a tool to count it.</p>' : ''}
   ${table(left)}
-  </div>
-  <nav class="tabs">
-    <button class="tab ${state.view === 'results' ? 'on' : ''}" data-view="results">Results</button>
-    <button class="tab ${state.view === 'report' ? 'on' : ''}" data-view="report">Report</button>
-    <span class="spacer"></span><button id="pdf">Download PDF</button></nav>
-  <p id="saved" class="muted small right">Results, report and methodology, ready to share.</p>
-  <div class="printhead"><h1>${state.company ? `${esc(state.company)}: ` : ''}AI emissions report</h1><p>${longDate(start)} to ${longDate(end)} · Prepared on ${new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}</p></div>
-  ${panel('results', `<div class="cards">
-    <div class="card"><span>Total emissions</span><b>${t(r.totals.kg)} tCO2e</b><span>Range ${t(r.totals.low)} to ${t(r.totals.high)} tCO2e</span><span class="note">How the range is worked out: see Methodology.</span></div>
-    <div class="card"><span>Measured from token data</span><b>${fmt(r.totals.kg ? (100 * activityKg) / r.totals.kg : 0)}%</b><span>The rest is estimated from spend</span></div>
-    <div class="card"><span>Electricity (token-data tools)</span><b>${fmt(r.totals.kWh)} kWh</b><span>Local grid electricity, ${esc(FACTORS_SOURCE)}</span></div>
-    <div class="card"><span>Model training, reported separately</span><b>${t(r.totals.trainingKg)} tCO2e</b><span>Not in the total</span></div>
-  </div>
-  <div class="method">${methodHtml(rep.methodology)}</div>`)}
-  ${panel('report', reportHtml(rep))}`;
+  </div>`;
 }
 
 // Imported files, listed in the Import box.
@@ -185,6 +187,13 @@ function table(rows) {
   </table></div>`;
 }
 
+// Tools counted, biggest first: on Results, and in the PDF.
+function toolsTable(tools) {
+  if (!tools?.length) return '';
+  return `<h3>Tools counted</h3><div class="scroll"><table class="summary"><tr><th>Tool</th><th class="n">Spend</th><th class="n">Tokens</th><th class="n">tCO2e</th><th class="n">Range</th></tr>
+  ${tools.map(x => `<tr><td>${esc(x.name)}</td><td class="n">$${fmt(x.spend)}</td><td class="n">${x.tier === 'Activity' ? tokens(x.tokens) : '–'}</td><td class="n">${t(x.kg)}</td><td class="n">${t(x.low)}–${t(x.high)}</td></tr>`).join('')}</table></div>`;
+}
+
 function reportHtml(rep) {
   const ul = items => `<ul>${items.map(i => `<li>${i}</li>`).join('')}</ul>`;
   return `<section class="report">
@@ -192,8 +201,7 @@ function reportHtml(rep) {
   <p class="muted small">A starting point drafted from the results. Copy it into your document and edit.</p>
   <h3>Headline</h3><p>${esc(rep.headline)}</p>
   ${rep.cfo ? `<h3>Summary for finance</h3><p>${esc(rep.cfo)}</p>` : ''}
-  ${rep.tools?.length ? `<div class="printonly"><h3>Tools counted</h3><table><tr><th>Tool</th><th class="n">Spend (USD)</th><th class="n">Tokens</th><th class="n">tCO2e</th><th class="n">Range</th></tr>
-  ${rep.tools.map(x => `<tr><td>${esc(x.name)}</td><td class="n">${fmt(x.spend)}</td><td class="n">${x.tier === 'Activity' ? tokens(x.tokens) : '–'}</td><td class="n">${t(x.kg)}</td><td class="n">${t(x.low)}–${t(x.high)}</td></tr>`).join('')}</table></div>` : ''}
+  <div class="printonly">${toolsTable(rep.tools)}</div>
   ${rep.drivers.length ? `<h3>What drives the emissions</h3>${ul(rep.drivers.map(esc))}` : ''}
   ${rep.dataRequests.length ? `<h3>Better data to ask for</h3>${ul(rep.dataRequests.map(d => `<b>${esc(d.tool)}</b>: ${esc(d.ask)}. <span class="muted">Ask: ${esc(d.who)}.</span>`))}` : ''}
   ${rep.actions.length ? `<h3>Action plan</h3>${ul(rep.actions.map(a => `<b>${esc(a.lever)}</b> (${esc(a.tools)}): ${esc(a.what)} <span class="muted">Why: ${esc(a.why)}.</span>`))}` : ''}
@@ -224,6 +232,7 @@ $('out').addEventListener('click', e => {
     $('add').scrollIntoView({ behavior: 'smooth' }); $('m-name').focus();
   }
   if (view) { state.view = view; render(); return; }
+  if (e.target.dataset.method) { const d = document.querySelector('#p-results details.methodology'); d.open = true; d.scrollIntoView({ behavior: 'smooth' }); }
   if (e.target.id === 'pdf') {
     const title = document.title;
     document.title = `ai-emissions-${state.company ? state.company.replace(/\W+/g, '-').toLowerCase() + '-' : ''}${state.period.start}-to-${state.period.end}`;

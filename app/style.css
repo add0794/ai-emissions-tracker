@@ -21,7 +21,7 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space:
 .tag { font-size: 14px; padding: 1px 7px; border-radius: 10px; background: #e8f1ec; color: var(--accent); white-space: nowrap; }
 .tag.Spend { background: #f6eee0; color: var(--warn); } .tag.No { background: #eee; color: var(--muted); }
 tr.out td { color: var(--muted); }
-.card .note { display: block; margin-top: 6px; font-size: 14px; }
+.card .note { display: block; margin-top: 6px; font-size: 14px; text-align: left; }
 .scroll { overflow-x: auto; border-radius: 10px; }
 .scroll table { min-width: 560px; }
 .small { font-size: 14px; }
@@ -67,7 +67,8 @@ a { color: var(--accent); }
 .method { margin-top: 24px; background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 4px 20px 16px; max-width: 820px; }
 h4 { font-size: .95rem; margin: 14px 0 4px; }
 .method ul, .report ul { padding-left: 20px; } .method li { margin: 4px 0; }
-table.factors { min-width: 0; }
+table.factors, table.summary { min-width: 0; }
+#p-results h3 { margin: 20px 0 8px; }
 .tabs #pdf { margin: 0 6px 6px 0; }
 .printhead { display: none; }
 table.tools { min-width: 0; }

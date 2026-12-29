@@ -107,6 +107,7 @@ export function methodology() {
         'Electricity (kWh) = energy (Wh) × data-centre overhead for cooling and power (PUE) ÷ 1,000.',
         'Emissions (kg CO2e) = electricity (kWh) × grid factor + tokens ÷ 1,000,000 × hardware factor (making the chips and servers; "embodied").',
         'Range: low uses the factors for big cloud providers (AWS, Azure, Google; "hyperscalers"), high uses those for an unknown data centre. The central estimate uses the provider\'s own type.',
+        'Anthropic: input = uncached input + cache reads; cache writes are excluded. OpenAI: cached tokens are already inside input, so they are not added again.',
         'Usage files that cover part of the period are scaled up to the whole period.',
         'Model training = tokens ÷ 1,000,000 × training factor. Reported separately and not in the total, as Watershed recommends.',
       ] },
