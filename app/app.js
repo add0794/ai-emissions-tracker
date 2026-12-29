@@ -53,7 +53,17 @@ async function addFiles(list) {
   else delete $('drop').dataset.note;
 }
 
+// Rebuilding the page loses keyboard focus, so it's put back on the same control afterwards.
 function render() {
+  const a = document.activeElement, key = a && $('out').contains(a) ? Object.entries(a.dataset)[0] : null;
+  try { draw(); } catch (err) {
+    console.error(err);
+    $('out').innerHTML = '<div class="card wait"><b>Something went wrong showing this work.</b><span>Click "Start a new client", or open a client file saved earlier.</span></div>';
+  }
+  if (key) document.querySelector(`#out [data-${key[0].replace(/[A-Z]/g, c => `-${c.toLowerCase()}`)}="${CSS.escape(key[1])}"]`)?.focus();
+}
+
+function draw() {
   const kept = saved.save(state);
   $('kept').textContent = kept === 'all' ? 'Work is saved in this browser only.' : kept === 'no-files' ? 'Saved in this browser, except files (too large).' : 'Could not save in this browser.';
   $('company').value = state.company;
@@ -64,7 +74,10 @@ function render() {
   $('filelist').innerHTML = filesHtml(r);
   const bar = $('totalbar');
   bar.hidden = !r;
-  if (r) { const n = r.tools.filter(x => x.included).length; bar.innerHTML = `Total so far: <b>${t(r.totals.kg)} tCO2e</b> <span class="muted">range ${t(r.totals.low)}–${t(r.totals.high)} · ${n} tool${n === 1 ? '' : 's'} counted</span>`; }
+  if (r) {
+    const n = r.tools.filter(x => x.included).length, w = r.tools.filter(x => x.undecided).length;
+    bar.innerHTML = `Total so far: <b>${t(r.totals.kg)} tCO2e</b> <span class="muted">range ${t(r.totals.low)}–${t(r.totals.high)} · ${n} tool${n === 1 ? '' : 's'} counted</span>${w ? ` · <a href="#review">${w} need${w === 1 ? 's' : ''} a decision</a>` : ''}`;
+  }
   if (!any) { $('out').innerHTML = ''; return; }
   if (!r) {
     $('out').innerHTML = `<div class="card wait"><b>Set the reporting period</b><span>${end && start && end < start ? 'The end date is before the start date.' : 'Choose the start and end dates above to calculate.'}</span></div>`;
@@ -75,7 +88,7 @@ function render() {
   const rep = { ...draftReport(r, state.period, state.company), tools: counted.filter(x => x.kg > 0).sort((a, b) => b.kg - a.kg) };
   const panel = (v, html) => `<div class="panel ${state.view === v ? '' : 'off'}" id="p-${v}">${html}</div>`;
   $('out').innerHTML = `<div class="nopdf">
-  ${review.length ? `<h2>Needs a decision (${review.length})</h2>
+  ${review.length ? `<h2 id="review">Needs a decision (${review.length})</h2>
   <p class="muted">Do staff use generative AI in these tools? <b>All AI</b>: AI is the product. <b>Partly AI</b>: they use its AI features (you'll set the share). <b>No AI</b>: leave it out. Biggest spend first.</p>
   <div class="scroll"><table><tr><th>Tool</th><th class="n">Spend (USD)</th><th>Decision</th></tr>
   ${review.map(x => `<tr><td><b>${esc(x.name)}</b>${x.vendor && x.vendor !== x.name ? ` <span class="muted small">${esc(x.vendor)}</span>` : ''}<div class="muted small">${x.kind === 'unknown' ? 'Not in the tool list' : 'Has AI features'}</div>${typedHtml(x)}</td>
@@ -95,7 +108,7 @@ function render() {
     <button class="tab ${state.view === 'report' ? 'on' : ''}" data-view="report">Report</button>
     <span class="spacer"></span><button id="pdf">Download PDF</button></nav>
   <p id="saved" class="muted small right">Results, report and methodology, ready to share.</p>
-  <div class="printhead"><h1>${state.company ? `${esc(state.company)}: ` : ''}AI emissions report</h1><p>${longDate(start)} to ${longDate(end)} · Prepared on ${longDate(new Date().toISOString().slice(0, 10))}</p></div>
+  <div class="printhead"><h1>${state.company ? `${esc(state.company)}: ` : ''}AI emissions report</h1><p>${longDate(start)} to ${longDate(end)} · Prepared on ${new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}</p></div>
   ${panel('results', `<div class="cards">
     <div class="card"><span>Total emissions</span><b>${t(r.totals.kg)} tCO2e</b><span>Range ${t(r.totals.low)} to ${t(r.totals.high)} tCO2e</span><span class="note">How the range is worked out: see Methodology.</span></div>
     <div class="card"><span>Measured from token data</span><b>${fmt(r.totals.kg ? (100 * activityKg) / r.totals.kg : 0)}%</b><span>The rest is estimated from spend</span></div>
@@ -113,8 +126,9 @@ function filesHtml(r) {
     const f = r?.files[i] ?? { name: g.name };
     const kind = f.kind === 'usage' ? 'Token usage' : f.kind === 'spend' ? 'Spend' : f.kind === 'mixed' ? 'Spend and tokens per tool' : f.kind === null ? '<span class="flag">Not recognised</span>' : '';
     return `<li><b>${esc(f.name)}</b> <button class="link" data-remove="${i}" aria-label="Remove ${esc(f.name)}">Remove</button>
-      ${kind ? `<div class="muted small">${kind}${f.coveredDays ? `, ${f.coveredDays} of ${f.periodDays} days${f.scale > 1 ? `, scaled ×${fmt(f.scale, 2)}` : ''}` : ''}</div>` : ''}
-      ${f.kind === 'usage' ? `<select data-file="${i}" aria-label="Tool for ${esc(f.name)}"><option value="">Pick a tool…</option>${usageTools.map(u => `<option value="${u.id}" ${u.id === f.toolId ? 'selected' : ''}>${esc(u.name)}</option>`).join('')}</select>` : ''}</li>`;
+      ${kind ? `<div class="muted small">${kind}${f.coveredDays ? (f.scale > 1 ? ` · covers ${f.coveredDays} of ${f.periodDays} days · scaled up ×${fmt(f.scale, 2)} to the full period` : ' · covers the whole period') : ''}</div>` : ''}
+      ${f.badDates ? `<div class="flag">${f.badDates} row${f.badDates === 1 ? '' : 's'} left out: the date could not be read</div>` : ''}
+      ${f.kind === 'usage' ? `<label class="small">Belongs to: <select data-file="${i}"><option value="">Pick a tool…</option>${usageTools.map(u => `<option value="${u.id}" ${u.id === f.toolId ? 'selected' : ''}>${esc(u.name)}</option>`).join('')}</select></label>` : ''}</li>`;
   }).join('')}</ul>`;
 }
 
@@ -188,7 +202,15 @@ $('out').addEventListener('change', e => {
   render();
 });
 $('out').addEventListener('click', e => {
-  const { decide, id, view } = e.target.dataset;
+  const { decide, id, view, unmanual, edit } = e.target.dataset;
+  if (unmanual != null) { state.manual.splice(unmanual, 1); if (editing == unmanual) stopEditing(); render(); }
+  if (edit != null) {
+    editing = +edit;
+    const m = state.manual[editing];
+    for (const k of FIELDS) $(`m-${k}`).value = k === 'per' ? m.per || 'period' : m[k] ?? '';
+    $('m-submit').textContent = 'Save changes'; $('m-cancel').hidden = false;
+    $('add').scrollIntoView({ behavior: 'smooth' }); $('m-name').focus();
+  }
   if (view) { state.view = view; render(); return; }
   if (e.target.id === 'pdf') {
     const title = document.title;
@@ -202,8 +224,9 @@ $('out').addEventListener('click', e => {
     render();
   }
   if (e.target.id === 'copy') {
-    navigator.clipboard.writeText(reportText(draftReport(build(state), state.period, state.company)));
-    e.target.textContent = 'Copied';
+    const b = e.target;
+    navigator.clipboard.writeText(reportText(draftReport(build(state), state.period, state.company)))
+      .then(() => (b.textContent = 'Copied'), () => (b.textContent = 'Could not copy: select the text instead'));
   }
   if (e.target.id === 'datadl') {
     const url = URL.createObjectURL(new Blob([dataXlsx(build(state))], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
@@ -215,7 +238,8 @@ $('out').addEventListener('click', e => {
 });
 $('company').addEventListener('input', e => { state.company = e.target.value; render(); });
 for (const k of ['start', 'end']) $(k).addEventListener('change', e => { state.period[k] = e.target.value; render(); });
-$('pick').addEventListener('change', e => { addFiles(e.target.files); e.target.value = ''; });
+// Copy the list first: Safari empties it when the input is cleared.
+$('pick').addEventListener('change', e => { addFiles([...e.target.files]); e.target.value = ''; });
 $('pickbtn').addEventListener('click', () => $('pick').click());
 $('clear').addEventListener('click', () => {
   if (!confirm('Start a new client? This clears everything entered so far and cannot be undone.')) return;
@@ -237,18 +261,6 @@ $('add').addEventListener('submit', e => {
 $('m-cancel').addEventListener('click', stopEditing);
 $('filelist').addEventListener('change', e => { const i = e.target.dataset.file; if (i != null) { state.files[i].toolId = e.target.value || null; render(); } });
 $('filelist').addEventListener('click', e => { const i = e.target.dataset.remove; if (i != null) { state.files.splice(i, 1); render(); } });
-$('out').addEventListener('click', e => {
-  const { unmanual, edit, remove } = e.target.dataset;
-  if (remove != null) { state.files.splice(remove, 1); render(); }
-  if (unmanual != null) { state.manual.splice(unmanual, 1); if (editing == unmanual) stopEditing(); render(); }
-  if (edit != null) {
-    editing = +edit;
-    const m = state.manual[editing];
-    for (const k of FIELDS) $(`m-${k}`).value = k === 'per' ? m.per || 'period' : m[k] ?? '';
-    $('m-submit').textContent = 'Save changes'; $('m-cancel').hidden = false;
-    $('add').scrollIntoView({ behavior: 'smooth' }); $('m-name').focus();
-  }
-});
 $('template').addEventListener('click', e => {
   e.preventDefault();
   const url = URL.createObjectURL(new Blob([templateXlsx()], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
@@ -259,10 +271,7 @@ $('template').addEventListener('click', e => {
 const drop = $('drop');
 drop.addEventListener('dragover', e => { e.preventDefault(); drop.classList.add('over'); });
 drop.addEventListener('dragleave', () => drop.classList.remove('over'));
-drop.addEventListener('drop', e => { e.preventDefault(); drop.classList.remove('over'); addFiles(e.dataTransfer.files); });
-Object.assign(state, saved.load() ?? {});
-$('version').textContent = `v${VERSION}`;
-render();
+drop.addEventListener('drop', e => { e.preventDefault(); drop.classList.remove('over'); addFiles([...e.dataTransfer.files]); });
 
 // The PDF always includes the methodology, even when it is folded away on screen.
 addEventListener('beforeprint', () => document.querySelectorAll('details.methodology').forEach(d => { d.dataset.was = d.open; d.open = true; }));
@@ -288,3 +297,8 @@ $('openfile').addEventListener('change', async e => {
     flash($('kept'), `<b class="ok">✓ Opened ${esc(f.name)}</b>`);
   } catch (err) { flash($('kept'), `<span class="flag">${esc(err instanceof SyntaxError ? 'That file could not be read.' : err.message)}</span>`); }
 });
+
+// Last, so every button works even if the saved work can't be shown.
+Object.assign(state, saved.load() ?? {});
+$('version').textContent = `v${VERSION}`;
+render();

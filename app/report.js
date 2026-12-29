@@ -50,7 +50,7 @@ export function draftReport(result, period, company = '') {
   }
   const cap = s => s[0].toUpperCase() + s.slice(1);
   const dataRequests = [...groups.values()].sort((a, b) => b.kg - a.kg).map(g => ({
-    tool: list(g.names), vendor: '',
+    tool: list(g.names),
     ask: `${cap(g.what.join('; and '))}${g.names.length > 1 ? `. Together ${pct(g.kg / total)} of the total` : ''}`,
     who: cap(list([...g.who]).replace(/ and ([^,]*)$/, ' or $1')),
   }));
@@ -84,7 +84,7 @@ export function reportText(r) {
     'Headline', r.headline, '',
     'Summary for finance', r.cfo, '',
     'What drives the emissions', ...r.drivers.map(d => `- ${d}`), '',
-    'Better data to ask for', ...r.dataRequests.map(d => `- ${d.tool}${d.vendor ? ` (${d.vendor})` : ''}: ${d.ask}. Ask: ${d.who}.`), '',
+    'Better data to ask for', ...r.dataRequests.map(d => `- ${d.tool}: ${d.ask}. Ask: ${d.who}.`), '',
     'Action plan', ...r.actions.map(a => `- ${a.lever} (${a.tools}): ${a.what} Why: ${a.why}.`), '',
     'Limits of this estimate', ...r.caveats.map(c => `- ${c}`), '',
     methodologyText(r.methodology),

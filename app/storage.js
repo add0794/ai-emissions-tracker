@@ -12,8 +12,20 @@ export function save(state, store = globalThis.localStorage) {
   }
 }
 
+// Keeps only fields of the right shape, so a damaged save or client file can't break the page.
+const isDate = v => v === '' || /^\d{4}-\d{2}-\d{2}$/.test(v);
+const OK = {
+  company: v => typeof v === 'string',
+  period: v => isDate(v?.start) && isDate(v?.end),
+  manual: v => Array.isArray(v) && v.every(m => typeof m?.name === 'string'),
+  files: v => Array.isArray(v) && v.every(f => typeof f?.name === 'string' && (typeof f.text === 'string' || Array.isArray(f.rows))),
+  overrides: v => v && typeof v === 'object' && !Array.isArray(v),
+  view: v => v === 'results' || v === 'report',
+};
+const clean = d => Object.fromEntries(KEEP.filter(k => d && k in d && OK[k](d[k])).map(k => [k, d[k]]));
+
 export function load(store = globalThis.localStorage) {
-  try { return JSON.parse(store.getItem(KEY)) ?? null; } catch { return null; }
+  try { const d = JSON.parse(store.getItem(KEY)); return d ? clean(d) : null; } catch { return null; }
 }
 
 export function clear(store = globalThis.localStorage) { store.removeItem(KEY); }
@@ -24,5 +36,7 @@ export const toFile = state => JSON.stringify({ app: APP, savedAt: new Date().to
 export function fromFile(text) {
   const d = JSON.parse(text);
   if (d?.app !== APP) throw new Error('This is not a client file from the AI Emissions Tracker.');
-  return Object.fromEntries(KEEP.filter(k => k in d).map(k => [k, d[k]]));
+  const ok = clean(d);
+  if (KEEP.some(k => k in d && !(k in ok))) throw new Error('This client file is damaged and could not be opened.');
+  return ok;
 }

@@ -21,8 +21,8 @@ export function templateXlsx() {
 export function dataXlsx(result) {
   const B = v => ({ v, s: 'bold' }), d = v => (v == null ? '' : { v, s: 'dec' });
   const head = ['Tool', 'Worked out from', 'Spend (USD)', 'AI share', 'Tokens', 'kWh', 'tCO2e', 'Low tCO2e', 'High tCO2e', 'Where from', 'Notes'].map(B);
-  const row = t => [t.name, t.tier === 'Activity' ? 'Tokens' : 'Spend', d(t.spend), t.aiShare == null ? '' : { v: t.aiShare, s: 'pct' },
-    t.tier === 'Activity' ? { v: t.tokens.input + t.tokens.output + t.tokens.total, s: 'int' } : '', d(t.kWh), d(t.kg / 1000), d(t.low == null ? null : t.low / 1000), d(t.high == null ? null : t.high / 1000),
+  const row = t => [t.name, { Activity: 'Tokens', Spend: 'Spend' }[t.tier] ?? 'No data', d(t.spend), t.aiShare == null ? '' : { v: t.aiShare, s: 'pct' },
+    t.tier === 'Activity' ? { v: t.tokens.input + t.tokens.output + t.tokens.total, s: 'int' } : '', d(t.kWh), d(t.kg == null ? null : t.kg / 1000), d(t.low == null ? null : t.low / 1000), d(t.high == null ? null : t.high / 1000),
     t.sources.join(', '), [...t.flags, ...t.notes].join('; ')];
   const sheet = (name, rows) => ({ name, freeze: true, widths: [34, 16, 13, 10, 16, 10, 10, 11, 11, 30, 60], rows: [head, ...rows.map(row)] });
   return workbook([sheet('Counted', result.tools.filter(t => t.included)), sheet('Left out', result.tools.filter(t => !t.included))]);

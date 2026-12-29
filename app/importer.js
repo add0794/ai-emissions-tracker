@@ -19,8 +19,22 @@ export function parseCsv(text) {
   return rows.filter(r => r.some(x => x.trim()));
 }
 
-const num = s => { const v = String(s ?? '').trim(); const n = Number(v.replace(/[$,\s()]/g, '')) || 0; return /^\(.*\)$/.test(v) ? -n : n; };
-const date = s => (/^\d{10}$/.test(s) ? s * 1000 : /^\d{5}(\.\d+)?$/.test(s) ? (s - 25569) * 86_400_000 : Date.parse(s));
+// Amounts: keep digits, point and minus ("USD 1,200.00" -> 1200); (120.00) is a refund.
+const num = s => { const v = String(s ?? '').trim(); const n = Number(v.replace(/[^\d.-]/g, '')) || 0; return /^\(.*\)$/.test(v) ? -n : n; };
+const CURRENCY = /[€£¥₹]|\b(EUR|GBP|CAD|AUD|JPY|CHF|INR|SEK|NOK|DKK|NZD)\b/i;
+// Dates, always as UTC days: Unix seconds, Excel serials, YYYY-MM-DD, M/D/Y (D/M/Y when the file has a day over 12), or text like "Jan 5, 2026".
+// Anything else is NaN, and rows with unreadable dates are left out.
+const date = (s, dmy) => {
+  s = String(s ?? '').trim();
+  if (/^\d{10}$/.test(s)) return s * 1000;
+  if (/^\d{5}(\.\d+)?$/.test(s)) return Math.floor(s - 25569) * DAY;
+  let m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+  if (m) return Date.UTC(m[1], m[2] - 1, m[3]);
+  m = s.match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{2}|\d{4})\b/);
+  if (m) { let [mo, d, y] = dmy ? [+m[2], +m[1], +m[3]] : [+m[1], +m[2], +m[3]]; if (y < 100) y += 2000; return mo > 12 || d > 31 ? NaN : Date.UTC(y, mo - 1, d); }
+  const t = /[a-z]{3}/i.test(s) ? new Date(s) : null;
+  return t && !Number.isNaN(+t) ? Date.UTC(t.getFullYear(), t.getMonth(), t.getDate()) : NaN;
+};
 const find = (hs, re, not) => hs.findIndex(h => re.test(h) && !(not && not.test(h)));
 
 // Column names are normalised first: "TxnAmt" -> "transaction amount", "Merchant_Name" -> "merchant name".
@@ -31,7 +45,7 @@ export const normHeader = h => String(h).replace(/([a-z])([A-Z])/g, '$1 $2').rep
   .replace(/[^a-z0-9]+/g, ' ').trim().split(' ').map(w => ABBR[w] ?? w).join(' ');
 
 const COL = {
-  date: [/\b(date|time|timestamp|day|posted|period|month)\b/],
+  date: [/\b(date|time|timestamp|day|posted|period|month)\b/, /\b(spend|cost|amount|usd|tokens?|where)\b/],
   uncached: [/no cache|uncached|non cached/], cached: [/cache read|cached/],
   input: [/\b(input|prompt)\b/, /cache/], output: [/\b(output|completion|generated)\b/], total: [/total token|^tokens?$|token count$/, /input|output|prompt|completion|cache/],
   amount: [/\b(amount|total|cost|spend|charge|price|debit|paid|payment|value|usd|net)\b/, /\b(tax|vat|credit|quantity|tokens?|count|rate|unit|balance)\b/],
@@ -72,6 +86,10 @@ export function readFile({ name, text, rows: table }) {
   const header = all[at] ?? [], rows = all.slice(at + 1);
   const hs = header.map(normHeader);
   const c = columns(hs, rows);
+  // Anthropic's raw columns (input_tokens, cache_read_input_tokens): cache reads are added to input.
+  c.cacheRead = c.uncached < 0 && c.cached >= 0 && /cache read/.test(hs[c.cached]);
+  // Day first (31/01/2026) if any date in the file starts with a number over 12.
+  c.dmy = c.date >= 0 && rows.some(r => { const m = String(r[c.date] ?? '').trim().match(/^(\d{1,2})[/.-]\d{1,2}[/.-]/); return m && +m[1] > 12; });
   const tokens = hs.some(h => /token/.test(h));
   const kind = tokens && c.amount >= 0 && c.vendor >= 0 ? 'mixed' : tokens ? 'usage' : c.amount >= 0 ? 'spend' : null;
   return { name, kind, c, rows, header, guess: kind === 'usage' ? guessUsageTool(`${name} ${header.join(' ')}`) : null };
@@ -98,22 +116,29 @@ export function monthsIn(p) {
 const usd = n => `$${n.toLocaleString('en-US', { maximumFractionDigits: 2 })}`;
 const ymd = t => new Date(t).toISOString().slice(0, 10);
 
-function inPeriod(t, p) { return Number.isNaN(t) || (t >= p.start && t < p.end + DAY); }
+const inPeriod = (t, p) => t >= p.start && t < p.end + DAY;
+// A row's date: null when the file has no date column, NaN when the date can't be read.
+const rowDate = (r, c) => (c.date >= 0 ? date(r[c.date], c.dmy) : null);
 
-function summarizeUsage({ c, rows }, p) {
-  let input = 0, output = 0, total = 0, cached = 0, min = Infinity, max = -Infinity; const regions = {};
-  for (const r of rows) {
-    const t = c.date >= 0 ? date(r[c.date]) : NaN;
-    if (!inPeriod(t, p)) continue;
-    if (!Number.isNaN(t)) { min = Math.min(min, t); max = Math.max(max, t); }
+// All usage files for one tool are combined first, so two half-year files cover the year once.
+function summarizeUsage(files, p) {
+  let input = 0, output = 0, total = 0, cached = 0, min = Infinity, max = -Infinity; const regions = {}, dates = [];
+  for (const { c, rows } of files) for (const r of rows) {
+    const t = rowDate(r, c);
+    if (t !== null && !inPeriod(t, p)) continue;
+    if (t !== null) dates.push(t);
     const cache = c.cached >= 0 ? num(r[c.cached]) : 0;
-    input += c.uncached >= 0 ? num(r[c.uncached]) + cache : c.input >= 0 ? num(r[c.input]) : 0;
+    const split = c.uncached >= 0 || c.input >= 0 || c.output >= 0;
+    input += c.uncached >= 0 ? num(r[c.uncached]) + cache : c.input >= 0 ? num(r[c.input]) + (c.cacheRead ? cache : 0) : 0;
     output += c.output >= 0 ? num(r[c.output]) : 0;
-    total += c.total >= 0 ? num(r[c.total]) : 0;
+    total += c.total >= 0 && !split ? num(r[c.total]) : 0;
     cached += cache;
     const g = c.region >= 0 ? CLOUD_REGIONS[String(r[c.region]).trim().toLowerCase()] : null;
     if (g) regions[g] = (regions[g] ?? 0) + 1;
   }
+  for (const t of dates) { min = Math.min(min, t); max = Math.max(max, t); }
+  // Monthly rows (every date on the 1st) each cover their whole month.
+  if (dates.length && dates.every(t => new Date(t).getUTCDate() === 1)) max = Math.min(addMonths(max, 1) - DAY, p.end);
   const region = Object.entries(regions).sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
   const periodDays = Math.round((p.end - p.start) / DAY) + 1;
   const coveredDays = min <= max ? Math.round((max - min) / DAY) + 1 : null;
@@ -133,15 +158,16 @@ export function build({ period, files = [], manual = [], overrides = {} }) {
 
   // One tool with its spend and tokens for the whole period: typed in, or a row of the template.
   const months = monthsIn(p);
-  const entry = ({ name, spend, per, input, output, total, source }, origin) => {
+  const entry = ({ name, spend, per, input, output, total, source, currency }, origin) => {
     const lib = classify(name);
     const t = lib ? tool(lib.id, lib) : tool(`x:${name.toLowerCase()}`, { name, vendor: '', channel: 'Unknown', kind: 'ai', typedUnknown: true });
     const amount = num(spend) * (per === 'month' ? months : 1);
     if (per === 'month' && num(spend)) t.notes.push(`${usd(num(spend))} a month × ${+months.toFixed(1)} months = ${usd(amount)}`);
     t.spend += amount;
-    t.entries = (t.entries ?? 0) + 1;
-    t.typedTotal = (t.typedTotal ?? 0) + amount;
-    if (!source && origin === 'Typed in') t.noSource = true;
+    if (currency) t.currency = currency;
+    if (origin === 'Typed in') { t.entries = (t.entries ?? 0) + 1; t.typedTotal = (t.typedTotal ?? 0) + amount; if (!source) t.noSource = true; }
+    // A total given alongside input and output is the same tokens counted again, so it's left out.
+    if (num(total) && num(input) + num(output)) { t.notes.push(`Total tokens (${num(total).toLocaleString('en-US')}) not used: input and output were given`); total = 0; }
     for (const [k, v] of Object.entries({ input, output, total })) t.tokens[k] += num(v);
     if (num(input) + num(output) + num(total) > 0) t.tokensByHand = true;
     if (!t.sources.includes(origin)) t.sources.push(origin);
@@ -150,36 +176,47 @@ export function build({ period, files = [], manual = [], overrides = {} }) {
   for (const m of manual) entry(m, 'Typed in');
   for (const f of read.filter(f => f.kind === 'mixed'))
     for (const r of f.rows) {
-      const name = (r[f.c.vendor] ?? '').trim();
-      if (name) entry({ name, spend: r[f.c.amount], input: r[f.c.input], output: r[f.c.output], total: r[f.c.total], source: r[f.c.source] }, f.name);
+      const name = (r[f.c.vendor] ?? '').trim(), when = rowDate(r, f.c);
+      if (!name) continue;
+      if (when !== null && !inPeriod(when, p)) { if (Number.isNaN(when)) f.badDates = (f.badDates ?? 0) + 1; continue; }
+      entry({ name, spend: amountOf(r, f.c), input: r[f.c.input], output: r[f.c.output], total: r[f.c.total], source: r[f.c.source], currency: CURRENCY.exec(r[f.c.amount])?.[0] }, f.name);
     }
 
   for (const f of read.filter(f => f.kind === 'spend')) {
     for (const r of f.rows) {
       const vendor = (r[f.c.vendor] ?? '').trim(), desc = (r[f.c.desc] ?? '').trim();
-      const when = f.c.date >= 0 ? date(r[f.c.date]) : NaN;
-      const yearly = YEARLY.test(`${vendor} ${desc}`) && !Number.isNaN(when);
-      if (!yearly && !inPeriod(when, p)) continue;
+      const when = rowDate(r, f.c);
+      if (Number.isNaN(when)) { f.badDates = (f.badDates ?? 0) + 1; continue; }
+      const yearly = YEARLY.test(`${vendor} ${desc}`) && when !== null;
+      if (!yearly && when !== null && !inPeriod(when, p)) continue;
       const months = yearly ? yearShare(when, p) : 12;
       if (yearly && months === 0) continue;
       const lib = classify(vendor, desc);
       const t = lib ? tool(lib.id, lib) : tool(`x:${`${vendor} ${desc}`.toLowerCase()}`, { name: desc || vendor, vendor, channel: 'Unknown', kind: 'unknown' });
       const amount = amountOf(r, f.c) * months / 12;
       t.spend += amount;
+      const cur = CURRENCY.exec(r[f.c.amount]); if (cur) t.currency = cur[0];
       if (yearly) t.notes.push(`${usd(amountOf(r, f.c))} yearly plan from ${ymd(when)}: ${+months.toFixed(1)} of 12 months fall in the period, so ${usd(amount)} counts`);
       if (!t.sources.includes(f.name)) t.sources.push(f.name);
     }
   }
 
-  const fileInfo = read.map((f, i) => {
-    const info = { name: f.name, kind: f.kind, toolId: files[i].toolId ?? f.guess };
-    if (f.kind !== 'usage' || !info.toolId) return info;
-    const u = summarizeUsage(f, p);
-    const t = tool(info.toolId, byId[info.toolId]);
+  const toolOf = (f, i) => (f.kind === 'usage' ? files[i].toolId ?? f.guess : null);
+  const usage = {};
+  read.forEach((f, i) => { const id = toolOf(f, i); if (id) (usage[id] ??= []).push(f); });
+  for (const [id, fs] of Object.entries(usage)) {
+    const u = summarizeUsage(fs, p);
+    const t = tool(id, byId[id]);
     for (const k of ['input', 'output', 'total', 'cached']) t.tokens[k] += u[k];
     t.detectedRegion ??= u.region;
-    t.sources.push(f.name);
-    return { ...info, coveredDays: u.coveredDays, periodDays: u.periodDays, scale: u.scale, region: u.region };
+    t.sources.push(...fs.map(f => f.name));
+    if (u.scale > 3) t.notes.push(`Check: the usage file${fs.length > 1 ? 's cover' : ' covers'} only ${u.coveredDays} days, so ${fs.length > 1 ? 'they were' : 'it was'} scaled up ×${u.scale.toFixed(1)}`);
+    fs.forEach(f => (f.usage = u));
+  }
+  const fileInfo = read.map((f, i) => {
+    const info = { name: f.name, kind: f.kind, toolId: toolOf(f, i), badDates: f.badDates ?? 0 };
+    const u = f.usage;
+    return u ? { ...info, coveredDays: u.coveredDays, periodDays: u.periodDays, scale: u.scale, region: u.region } : info;
   });
 
   const rows = [...tools.values()].map(t => {
@@ -198,6 +235,10 @@ export function build({ period, files = [], manual = [], overrides = {} }) {
     const tier = hasTokens ? 'Activity' : aiSpend > 0 ? 'Spend' : 'No data';
     const flags = [];
     if (t.entries > 1) flags.push(`Entered ${t.entries} times: added together (${usd(t.typedTotal)}). Remove one if it's a mistake`);
+    const others = t.sources.filter(s => s !== 'Typed in');
+    if (t.entries && others.length) flags.push(`Typed in and also in ${others.join(', ')}: added together. Remove one if it's counted twice`);
+    if (t.currency) flags.push(`Amounts in ${t.currency}: convert to USD and change the spend`);
+    if (t.spend < 0) flags.push('Spend is below zero (refunds only): check the file');
     if (t.noSource && included) flags.push('No source given for the typed-in numbers');
     if (t.typedUnknown) flags.push('Not in the tool list: counted as an AI tool because it was added by name');
     if (undecided) flags.push(t.kind === 'unknown' ? 'Not in the tool list: does it use generative AI?' : REASON.feat);
