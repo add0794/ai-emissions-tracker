@@ -15,7 +15,7 @@ const state = { view: 'results', company: '', period: { start: '', end: '' }, fi
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const fmt = (n, d = 0) => (n == null ? '–' : n.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d }));
 const t = kg => (kg > 0 && kg < 5 ? '<0.01' : fmt(kg == null ? null : kg / 1000, 2));
-const tokens = x => { const n = x.input + x.output + x.total; return n ? `${fmt(n / 1e6)}M` : '–'; };
+const tokens = x => { const n = x.input + x.output + x.total; return !n ? '–' : n >= 1e9 ? `${fmt(n / 1e9, 1)} billion` : n >= 1e6 ? `${fmt(n / 1e6, 1)} million` : fmt(n); };
 const usageTools = LIBRARY.filter(l => l.usage);
 const longDate = s => new Date(s).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
 const toNum = v => Number(String(v ?? '').replace(/,/g, '')) || 0;
@@ -154,25 +154,31 @@ function methodHtml(m) {
 }
 
 const TIER = { Spend: 'From spend', Activity: 'From tokens' };
+const check = x => `<td><input type="checkbox" data-include="${esc(x.id)}" ${x.included ? 'checked' : ''} aria-label="Count ${esc(x.name)}"></td>`;
 function table(rows) {
   if (!rows.length) return '<p class="muted">None.</p>';
-  return `<div class="scroll"><table class="tools"><tr><th></th><th>Tool</th><th class="n">tCO2e</th></tr>
+  return `<div class="scroll"><table class="tools"><tr><th></th><th>Tool</th><th class="n">Spend</th><th class="n">tCO2e</th></tr>
   ${rows.map(x => {
     const files = x.sources.filter(f => f !== 'Typed in'), typed = typedHtml(x);
-    return `<tr class="${x.included ? '' : 'out'}">
-    <td><input type="checkbox" data-include="${esc(x.id)}" ${x.included ? 'checked' : ''} aria-label="Count ${esc(x.name)}"></td>
-    <td><b>${esc(x.name)}</b> <span class="tag ${x.tier.split(' ')[0]}">${TIER[x.tier] ?? x.tier}</span>
+    // Left out: one line with the reason.
+    if (!x.included) return `<tr class="out">${check(x)}<td><b>${esc(x.name)}</b> <span class="tag No">Not counted</span> <span class="small">${esc(x.flags.at(-1) ?? '')}</span>${typed}</td>
+      <td class="n">${x.spend ? `$${fmt(x.spend)}` : '–'}</td><td class="n">–</td></tr>`;
+    const tag = x.tier === 'No data' && x.aiShare == null ? 'Needs AI share' : TIER[x.tier] ?? x.tier;
+    return `<tr>${check(x)}
+    <td><b>${esc(x.name)}</b> <span class="tag ${x.tier.split(' ')[0]}">${tag}</span>
       ${x.flags.filter(f => !f.startsWith('No source given')).map(f => `<div class="flag">${esc(f)}</div>`).join('')}${x.shareNote && !x.flags.length ? `<div class="muted small">${esc(x.shareNote)}</div>` : ''}
       ${x.notes.filter(n => !(n.startsWith('Source: ') && typed)).map(n => `<div class="muted small">${esc(n)}</div>`).join('')}
       <div class="fields">
-        <label>Spend $<input type="number" class="spend" min="0" step="any" data-spend="${esc(x.id)}" value="${x.spend ? Math.round(x.spend * 100) / 100 : ''}" placeholder="not entered" aria-label="Spend for ${esc(x.name)} (USD)"></label>
-        <span>Tokens ${x.tier === 'Activity' ? `<b>${tokens(x.tokens)}</b> <span class="muted">(${fmt(x.kWh)} kWh)</span>` : '<span class="muted">not entered</span>'}</span>
+        ${x.tier === 'Activity' ? `<span>Tokens <b>${tokens(x.tokens)}</b> <span class="muted">· electricity ${fmt(x.kWh)} kWh</span></span>` : '<span>Tokens <span class="muted">not entered</span></span>'}
         <label>AI share ${x.aiMain ? '100%' : `<input type="number" class="share" min="0" max="100" data-share="${esc(x.id)}" value="${x.aiShare == null ? '' : Math.round(x.aiShare * 100)}" aria-label="AI share for ${esc(x.name)} (%)">%`}</label>
       </div>
       ${x.spend !== x.originalSpend ? `<input type="text" class="note" data-spendnote="${esc(x.id)}" placeholder="Why was the spend changed?" aria-label="Why the spend for ${esc(x.name)} was changed" value="${esc(state.overrides[x.id]?.spendNote ?? '')}">` : ''}
       ${x.tier === 'Activity' && x.included ? `<label class="small">Runs in: <select data-region="${esc(x.id)}">${regionOptions(x.region)}</select></label>${x.regionNote && !state.overrides[x.id]?.region ? `<div class="muted small">${esc(x.regionNote)}</div>` : ''}` : ''}
       ${typed}
       ${files.length ? `<div class="muted small">From: ${esc(files.join(', '))}</div>` : ''}</td>
+    <td class="n">${x.tier === 'Activity'
+      ? `<span class="muted">$${fmt(x.spend)}</span><div class="muted small">not used:<br> worked out<br> from tokens</div>`
+      : `<input type="number" class="spend" min="0" step="any" data-spend="${esc(x.id)}" value="${x.spend ? Math.round(x.spend * 100) / 100 : ''}" placeholder="not entered" aria-label="Spend for ${esc(x.name)} (USD)">`}</td>
     <td class="n"><b>${t(x.kg)}</b>${x.low == null ? '' : `<div class="muted small">range ${t(x.low)}–${t(x.high)}</div>`}</td>
     </tr>`;
   }).join('')}

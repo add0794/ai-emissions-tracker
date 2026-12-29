@@ -18,7 +18,7 @@ th, td { padding: 7px 10px; border-bottom: 1px solid var(--line); text-align: le
 th { font-size: 14px; color: var(--muted); font-weight: 600; background: #fbfcfb; }
 td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .flag { color: var(--warn); font-size: 14px; margin-top: 2px; }
-.tag { font-size: 13px; padding: 1px 7px; border-radius: 10px; background: #e8f1ec; color: var(--accent); white-space: nowrap; }
+.tag { font-size: 14px; padding: 1px 7px; border-radius: 10px; background: #e8f1ec; color: var(--accent); white-space: nowrap; }
 .tag.Spend { background: #f6eee0; color: var(--warn); } .tag.No { background: #eee; color: var(--muted); }
 tr.out td { color: var(--muted); }
 .card .note { display: block; margin-top: 6px; font-size: 14px; }
@@ -29,7 +29,7 @@ td .tag { margin-left: 4px; vertical-align: 1px; }
 button.link { background: none; border: 0; padding: 0; color: var(--accent); text-decoration: underline; }
 select { max-width: 100%; }
 @media (max-width: 700px) { body { padding: 14px; } th, td { padding: 6px 7px; } }
-.scroll td:nth-child(2) { min-width: 190px; }
+.scroll td:nth-child(2) { min-width: 150px; }
 input[type=number] { width: 3.6em; }
 .decide { white-space: nowrap; } .decide button { margin-right: 6px; padding: 4px 10px; }
 input[type=text] { font: inherit; padding: 4px 6px; border: 1px solid var(--field); border-radius: 6px; width: 14em; }
@@ -72,7 +72,7 @@ table.factors { min-width: 0; }
 .printhead { display: none; }
 table.tools { min-width: 0; }
 .fields { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; margin: 6px 0 4px; font-size: 14px; }
-.fields input.spend { width: 110px; } .fields input.share { width: 60px; }
+table.tools input.spend { width: 6.5em; } .fields input.share { width: 60px; }
 details.methodology summary { cursor: pointer; list-style: none; }
 details.methodology summary h3 { display: inline; }
 details.methodology summary::before { content: "▸ "; } details.methodology[open] summary::before { content: "▾ "; }
@@ -94,6 +94,17 @@ table.tools td:nth-child(2) { width: 100%; } table.tools td.n { white-space: now
 .decide label input { width: 4em; } .decide:has(input) { white-space: normal; }
 button.danger { color: #a03a1c; font-size: 14px; }
 .controls .hint { margin: 0; }
+/* Narrow windows and 200% zoom: spend and tCO2e sit under the tool name instead of being cut off. */
+@media (max-width: 640px) {
+  table.tools tr:first-child { display: none; }
+  table.tools tr { display: grid; grid-template-columns: 30px 1fr auto; border-bottom: 1px solid var(--line); }
+  table.tools td { border: 0; }
+  table.tools td:nth-child(2) { grid-column: 2 / 4; width: auto; min-width: 0; }
+  table.tools td:nth-child(3) { grid-column: 2; text-align: left; white-space: normal; }
+  table.tools td:nth-child(3) br { display: none; }
+  table.tools td:nth-child(3)::before { content: "Spend "; color: var(--muted); }
+  table.tools td:nth-child(4)::before { content: "tCO2e "; color: var(--muted); font-weight: 400; }
+}
 @media print {
   body { background: #fff; padding: 0; font-size: 12px; }
   .newclient, .lede, .controls, .inputs, .nopdf, #totalbar, header h1, .noprint, .tabs, #saved, #copy, .report > .muted.small { display: none !important; }
