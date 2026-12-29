@@ -17,7 +17,7 @@ export function draftReport(result, period, company = '') {
   const when = fullYear ? `in ${period.start.slice(0, 4)}` : `from ${day(period.start)} to ${day(period.end)}`;
 
   const headline = counted.length
-    ? `${who} AI tools caused an estimated ${t(result.totals.kg)} tCO2e (tonnes of CO2 equivalent) ${when} (range ${t(result.totals.low)} to ${t(result.totals.high)}). ${top.name} is the largest source at ${pct(share(top))} of the total.`
+    ? `${who} AI use ${when} is estimated at ${t(result.totals.kg)} tCO2e (tonnes of CO2 equivalent), between ${t(result.totals.low)} and ${t(result.totals.high)}. ${top.name} is the largest source at ${pct(share(top))} of the total.`
     : 'No AI emissions counted yet: add spend and usage files, and decide on any tools in the review list.';
 
   const cfo = counted.length ? [
@@ -38,7 +38,7 @@ export function draftReport(result, period, company = '') {
   for (const x of spend.filter(x => share(x) < 0.01)) ask(x, 'token counts if easy to get (low priority: under 1% of the total)', 'the workspace admin');
   for (const f of result.files.filter(f => f.scale > 1)) {
     const x = counted.find(c => c.id === f.toolId);
-    if (x) ask(x, `usage for the whole period (the file covers ${f.coveredDays} of ${f.periodDays} days and was scaled up ×${f.scale.toFixed(2)})`, 'an admin console export');
+    if (x) ask(x, `usage for the whole period, from the admin console export (the file covers ${f.coveredDays} of ${f.periodDays} days and was scaled up ×${f.scale.toFixed(2)})`, 'the workspace admin');
   }
   for (const x of activity.filter(x => x.tokensByHand)) ask(x, 'a downloadable export of token counts (the figures used were typed in, e.g. read off a usage chart)', 'vendor support', 'the workspace admin');
   for (const x of activity.filter(x => !x.regionSet && !x.region?.startsWith('country'))) if (!asks.get(x.name)?.what.some(w => /serving region/.test(w))) ask(x, 'the serving region, where the models run (the U.S. average grid is assumed until then)', 'vendor support', 'the cloud console');
@@ -62,7 +62,7 @@ export function draftReport(result, period, company = '') {
   if (auto.length) actions.push({ lever: 'Tune automations', tools: list(auto.map(x => x.name)), what: 'Check how often automated workflows run, trim long prompts and cache repeated context.', why: `${pct(sum(auto) / total)} of emissions, running without anyone starting them` });
   const feats = counted.filter(x => x.kind === 'feat' && share(x) >= 0.05);
   if (feats.length) actions.push({ lever: 'Drop unused AI add-ons', tools: list(feats.map(x => x.name)), what: 'Check whether staff use the AI features; remove AI plans or add-ons nobody uses.', why: `${pct(sum(feats) / total)} of emissions` });
-  if (sum(big) / total >= 0.05) actions.push({ lever: 'Get better data', tools: list(big.map(x => x.name)), what: 'Ask these vendors for token data so next year they move from spend estimates to measured figures and the range narrows.', why: `${pct(sum(big) / total)} of emissions, estimated from spend` });
+  if (sum(big) / total >= 0.05) actions.push({ lever: 'Get better data', tools: list(big.map(x => x.name)), what: 'See "Better data to ask for": token data from these vendors narrows the range next year.', why: `${pct(sum(big) / total)} of emissions, estimated from spend` });
   if (activity.length) actions.push({ lever: 'Choose lower-carbon regions', tools: list(activity.map(x => x.name)), what: 'Ask providers where models run, and pick regions with cleaner grids where they offer a choice.', why: 'Grid intensity scales these emissions directly' });
 
   const caveats = [
@@ -76,16 +76,21 @@ export function draftReport(result, period, company = '') {
   if (activity.some(x => x.region?.startsWith('country:'))) caveats.push('Grid factors outside the U.S. come from Ember (2025 data) and likely include lifecycle emissions, so they are not strictly like-for-like with eGRID.');
   if (result.files.some(f => f.scale > 1)) caveats.push('Some usage covers part of the period and was scaled up; if use grew over the year, this overstates earlier months.');
 
-  return { headline, cfo, drivers, dataRequests, actions, caveats, methodology: methodology() };
+  const draft = undecided.length ? `Draft: ${undecided.length} tool${undecided.length > 1 ? 's' : ''} still need${undecided.length > 1 ? '' : 's'} a decision (${list(undecided.map(x => x.name))}) and ${undecided.length > 1 ? 'are' : 'is'} not in the total.` : '';
+  const left = result.tools.filter(x => !x.included && !x.undecided).map(x => ({ name: x.name, reason: x.flags.at(-1) ?? '', spend: x.spend }));
+  return { draft, headline, cfo, tools: counted, drivers, dataRequests, actions, caveats, left, methodology: methodology() };
 }
 
 export function reportText(r) {
+  const usd = n => `$${Math.round(n).toLocaleString('en-US')}`;
   return [
+    ...(r.draft ? [r.draft, ''] : []),
     'Headline', r.headline, '',
     'Summary for finance', r.cfo, '',
+    'Tools counted', ...r.tools.map(x => `- ${x.name}: ${t(x.kg)} tCO2e (${t(x.low)} to ${t(x.high)}); spend ${usd(x.spend)}, AI share ${Math.round(x.aiShare * 100)}%`), '',
     'What drives the emissions', ...r.drivers.map(d => `- ${d}`), '',
-    'Better data to ask for', ...r.dataRequests.map(d => `- ${d.tool}: ${d.ask}. Ask: ${d.who}.`), '',
-    'Action plan', ...r.actions.map(a => `- ${a.lever} (${a.tools}): ${a.what} Why: ${a.why}.`), '',
+    'Better data to ask for', ...r.dataRequests.map(d => `- ${d.tool}: ${d.ask}. Who to ask: ${d.who}.`), '',
+    'Action plan', ...r.actions.map(a => `- ${a.lever}: ${a.tools}. ${a.what} Why: ${a.why}.`), '',
     'Limits of this estimate', ...r.caveats.map(c => `- ${c}`), '',
     methodologyText(r.methodology),
   ].join('\n');

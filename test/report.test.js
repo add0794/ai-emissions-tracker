@@ -8,7 +8,7 @@ const r = draftReport(build(example), example.period, 'Harbor & Pine Studio');
 
 test('Headline gives the total, range and largest source', () => {
   assert.match(r.headline, /3\.03 tCO2e/);
-  assert.match(r.headline, /2\.40 to 9\.44/);
+  assert.match(r.headline, /between 2\.40 and 9\.44/);
   assert.match(r.headline, /Claude \(Team or Enterprise plan\) is the largest source at 68%/);
 });
 
@@ -49,7 +49,7 @@ test('The report carries a methodology that matches the factors used', () => {
 test('A full calendar year reads "in 2026"; individual plans are asked for seats, not token exports', () => {
   const period = { start: '2026-01-01', end: '2026-12-31' };
   const rep = draftReport(build({ period, manual: [{ name: 'Claude Pro', spend: '20', per: 'month', source: 'Card' }] }), period);
-  assert.match(rep.headline, /tCO2e \(tonnes of CO2 equivalent\) in 2026/);
+  assert.match(rep.headline, /AI use in 2026 is estimated at [0-9.]+ tCO2e \(tonnes of CO2 equivalent\)/);
   assert.match(rep.dataRequests[0].ask, /number of people on the plan/);
   assert.doesNotMatch(rep.dataRequests[0].ask, /token counts/i);
 });

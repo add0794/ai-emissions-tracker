@@ -87,7 +87,7 @@ function draw() {
   }
   const counted = r.tools.filter(x => x.included), review = r.tools.filter(x => x.undecided), left = r.tools.filter(x => !x.included && !x.undecided);
   const activityKg = counted.filter(x => x.tier === 'Activity').reduce((s, x) => s + x.kg, 0);
-  const rep = { ...draftReport(r, state.period, state.company), tools: counted.filter(x => x.kg > 0).sort((a, b) => b.kg - a.kg) };
+  const rep = draftReport(r, state.period, state.company);
   const panel = (v, html) => `<div class="panel ${state.view === v ? '' : 'off'}" id="p-${v}" role="tabpanel">${html}</div>`;
   $('out').innerHTML = `<div class="nopdf">
   ${undo ? `<p class="undo" role="status">${esc(undo.name)} moved to ${undo.to} · <button class="link" data-undo="1">Undo</button></p>` : ''}
@@ -190,22 +190,24 @@ function table(rows) {
 // Tools counted, biggest first: on Results, and in the PDF.
 function toolsTable(tools) {
   if (!tools?.length) return '';
-  return `<h3>Tools counted</h3><div class="scroll"><table class="summary"><tr><th>Tool</th><th class="n">Spend</th><th class="n">Tokens</th><th class="n">tCO2e</th><th class="n">Range</th></tr>
-  ${tools.map(x => `<tr><td>${esc(x.name)}</td><td class="n">$${fmt(x.spend)}</td><td class="n">${x.tier === 'Activity' ? tokens(x.tokens) : '–'}</td><td class="n">${t(x.kg)}</td><td class="n">${t(x.low)}–${t(x.high)}</td></tr>`).join('')}</table></div>`;
+  return `<h3>Tools counted</h3><div class="scroll"><table class="summary"><thead><tr><th>Tool</th><th class="n">Spend</th><th class="n">AI share</th><th class="n">AI spend</th><th class="n">Tokens</th><th class="n">tCO2e</th><th class="n">Range</th></tr></thead>
+  ${tools.map(x => `<tr><td>${esc(x.name)}</td><td class="n">$${fmt(x.spend)}</td><td class="n">${fmt(x.aiShare * 100)}%</td><td class="n">$${fmt(x.aiSpend)}</td><td class="n">${x.tier === 'Activity' ? tokens(x.tokens) : '–'}</td><td class="n">${t(x.kg)}</td><td class="n">${t(x.low)}–${t(x.high)}</td></tr>`).join('')}</table></div>`;
 }
 
 function reportHtml(rep) {
   const ul = items => `<ul>${items.map(i => `<li>${i}</li>`).join('')}</ul>`;
   return `<section class="report">
+  ${rep.draft ? `<p class="draft">${esc(rep.draft)}</p>` : ''}
   <h2><span class="noprint">Draft report</span><span class="printonly">Report</span> <button id="copy" class="secondary">Copy as text</button></h2>
   <p class="muted small">A starting point drafted from the results. Copy it into your document and edit.</p>
   <h3>Headline</h3><p>${esc(rep.headline)}</p>
   ${rep.cfo ? `<h3>Summary for finance</h3><p>${esc(rep.cfo)}</p>` : ''}
   <div class="printonly">${toolsTable(rep.tools)}</div>
   ${rep.drivers.length ? `<h3>What drives the emissions</h3>${ul(rep.drivers.map(esc))}` : ''}
-  ${rep.dataRequests.length ? `<h3>Better data to ask for</h3>${ul(rep.dataRequests.map(d => `<b>${esc(d.tool)}</b>: ${esc(d.ask)}. <span class="muted">Ask: ${esc(d.who)}.</span>`))}` : ''}
-  ${rep.actions.length ? `<h3>Action plan</h3>${ul(rep.actions.map(a => `<b>${esc(a.lever)}</b> (${esc(a.tools)}): ${esc(a.what)} <span class="muted">Why: ${esc(a.why)}.</span>`))}` : ''}
+  ${rep.dataRequests.length ? `<h3>Better data to ask for</h3>${ul(rep.dataRequests.map(d => `<b>${esc(d.tool)}</b>: ${esc(d.ask)}. <span class="muted">Who to ask: ${esc(d.who)}.</span>`))}` : ''}
+  ${rep.actions.length ? `<h3>Action plan</h3>${ul(rep.actions.map(a => `<b>${esc(a.lever)}</b>: ${esc(a.tools)}. ${esc(a.what)} <span class="muted">Why: ${esc(a.why)}.</span>`))}` : ''}
   <h3>Limits of this estimate</h3>${ul(rep.caveats.map(esc))}
+  ${rep.left.length ? `<div class="printonly"><h3>Left out, with reason</h3>${ul(rep.left.map(x => `<b>${esc(x.name)}</b>${x.spend ? ` ($${fmt(x.spend)})` : ''}: ${esc(x.reason)}`))}</div>` : ''}
   ${methodHtml(rep.methodology)}
   </section>`;
 }

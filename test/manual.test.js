@@ -68,7 +68,7 @@ test('The same tool entered twice is added together, with a warning; missing sou
 test('Without a company name the headline says "Your AI tools"; one report line per tool', () => {
   const r = build({ period, manual: [{ name: 'GreenPT', total: '229,000,000', source: 'Chart' }] });
   const rep = draftReport(r, period);
-  assert.match(rep.headline, /^Your AI tools/);
+  assert.match(rep.headline, /^Your AI use/);
   const lines = rep.dataRequests.filter(d => d.tool === 'GreenPT');
   assert.equal(lines.length, 1);
   assert.match(lines[0].ask, /export of token counts/);

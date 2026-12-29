@@ -102,3 +102,12 @@ test('Unknown tools are named "Vendor: description"', () => {
   const r = build({ period, files: [{ name: 's.csv', text: csv([['Date', 'Vendor', 'Description', 'Amount'], ['2026-03-01', 'Acme Insights', 'Analytics seat', '1200']]) }] });
   assert.equal(r.tools[0].name, 'Acme Insights: Analytics seat');
 });
+
+test('Report: draft banner while tools need a decision; left-out list; copied text has the tools table', async () => {
+  const { draftReport, reportText } = await import('../app/report.js');
+  const text = csv([['Date', 'Vendor', 'Description', 'Amount'], ['2026-03-01', 'Slack', 'Slack Pro', '4000'], ['2026-03-01', 'Calendly', 'Calendly', '96'], ['2026-03-01', 'Anthropic', 'Claude Team plan', '5400']]);
+  const rep = draftReport(build({ period, files: [{ name: 's.csv', text }] }), period);
+  assert.match(rep.draft, /^Draft: 1 tool still needs a decision \(Slack\) and is not in the total\.$/);
+  assert.deepEqual(rep.left.map(x => x.name), ['Calendly']);
+  assert.match(reportText(rep), /Tools counted\n- Claude \(Team or Enterprise plan\): 0\.72 tCO2e/);
+});
