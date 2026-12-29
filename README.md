@@ -50,4 +50,4 @@ The running total shows near the top as you type.
 **Data:** Only the client's own spend and usage figures. All calculation happens in their browser, and nothing is uploaded to a server.
 
 ## Licence
-Copyright (c) 2026 add0794. All rights reserved. The code is public to view; reuse needs written permission. See `LICENSE`.
+Apache License 2.0, see [LICENSE](LICENSE). Not affiliated with, or endorsed by, Watershed, Ember, the U.S. EPA or any AI provider named in the app.
